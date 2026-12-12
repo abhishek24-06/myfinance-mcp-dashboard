@@ -1,0 +1,164 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyFinance | Overview</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/chat.js"></script>
+</head>
+<body>
+  <header><nav>
+    <strong><i aria-hidden="true"></i>MyFinance</strong>
+    <div id="tabs" hidden>
+      <button data-page="overview">Overview</button>
+      <button data-page="transactions">Transactions</button>
+      <button data-page="budgets">Budgets</button>
+      <button data-page="accounts">Accounts</button>
+      <button data-page="bills">Recurring bills</button>
+    </div>
+    <button id="logout" class="plain" hidden>Sign out</button>
+  </nav></header>
+  <main>
+    <p id="status" role="status"></p>
+    <section id="welcome" hidden>
+      <div><h1>Your monthly finances</h1>
+        <p>Track purchases, income and spending by category with your local MyFinance account.</p>
+        <button id="login">Sign in to MyFinance →</button>
+      </div>
+      <div class="art" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></div>
+    </section>
+    <section id="dashboard" hidden>
+      <div class="heading">
+        <h1 id="page-title">Overview</h1>
+        <button id="refresh" class="secondary" aria-label="Refresh data" title="Refresh data">↻</button>
+        <input type="month" id="month" aria-label="Report month" required>
+        <button id="add">＋ Add transaction</button>
+      </div>
+      <div id="report">
+        <section id="overview">
+          <div class="totals">
+            <article><span>Net income</span><strong id="net"></strong></article>
+            <article><span>Income</span><strong id="income"></strong></article>
+            <article><span>Expenses</span><strong id="expense"></strong></article>
+          </div>
+          <div class="columns">
+            <article>
+              <div class="line"><h2>Recent transactions</h2><button class="plain" id="all">View all →</button></div>
+              <div id="recent"></div>
+            </article>
+            <article><h2>Spending by category</h2>
+              <canvas width="360" height="360" id="ring" aria-hidden="true"></canvas>
+              <div id="groups"></div>
+            </article>
+          </div>
+          <article class="trend">
+            <div class="line"><h2>Cash flow</h2>
+              <select id="range" aria-label="Cash flow period">
+                <option value="3">Last 3 months</option>
+                <option value="6" selected>Last 6 months</option>
+                <option value="12">Last 12 months</option>
+              </select>
+            </div>
+            <div id="chart"></div>
+          </article>
+        </section>
+        <article id="transactions" hidden>
+          <form id="filters">
+            <input id="query" type="search" placeholder="Search merchant or note" aria-label="Search merchant or note">
+            <select id="category" aria-label="Filter category"><option value="">All categories</option></select>
+            <button>Search</button>
+            <button type="button" class="secondary" id="clear">Clear</button>
+          </form>
+          <div id="rows"></div>
+          <button class="plain" id="more" hidden>Load more</button>
+        </article>
+        <section id="budgets" hidden></section>
+        <section id="accounts" hidden></section>
+        <section id="bills" hidden></section>
+      </div>
+      <button id="retry" hidden>Try again</button>
+      <button id="ask" aria-controls="chat" aria-expanded="false">Ask MyFinance</button>
+      <aside id="chat" aria-label="MyFinance chat" hidden>
+        <div class="chat-head">
+          <i aria-hidden="true"></i>
+          <strong>Ask MyFinance</strong>
+          <button id="clear-chat" title="Clear conversation">Clear</button>
+          <button id="close-chat" aria-label="Close chat">×</button>
+        </div>
+        <div id="conversation" role="log" aria-label="Conversation" aria-live="polite"></div>
+        <div id="suggestions">
+          <button>This month’s spending</button>
+          <button>Last 5 transactions</button>
+          <button>My budgets</button>
+          <button>Upcoming bills</button>
+          <button>Account balances</button>
+          <button>Add expense</button>
+        </div>
+        <form id="composer">
+          <textarea id="question" aria-label="Message MyFinance" rows="2" maxlength="500" placeholder="Ask about spending or log a purchase…" required></textarea>
+          <button id="send" aria-label="Send message">↑</button>
+        </form>
+      </aside>
+    </section>
+  </main>
+  <dialog id="entry" aria-labelledby="title">
+    <form id="transaction">
+      <h2 id="title">Add transaction</h2>
+      <label>Type<select name="type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+      <label>Merchant or payer<input name="merchant" maxlength="200" required pattern=".*\S.*"></label>
+      <div class="pair">
+        <label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Currency<input name="currency" required maxlength="3" pattern="[a-zA-Z]{3}" list="currencies"></label>
+        <datalist id="currencies"><option>INR</option><option>EUR</option><option>USD</option><option>GBP</option></datalist>
+      </div>
+      <label>Category<select name="category"></select></label>
+      <label>Account<select name="account"></select></label>
+      <label>Note<input name="note" maxlength="500"></label>
+      <label>Date<input type="date" required name="date"></label>
+      <p id="error" role="alert"></p>
+      <div class="actions"><button id="cancel" type="button" class="plain">Cancel</button><button id="save">Save transaction</button></div>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form">
+      <h2 id="editor-title"></h2>
+      <div id="inputs"></div>
+      <p role="alert" id="warning"></p>
+      <div class="actions">
+        <button type="button" id="dismiss" class="plain">Cancel</button>
+        <button id="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="budget-form">
+    <label>Monthly budget<select name="category"><option value="">Overall</option></select></label>
+    <label>Spending limit <span class="unit"></span><input name="amount" type="number" min="0.01" step="0.01" required></label>
+    <small>Applies each month to personal spending.</small>
+  </template>
+  <template id="account-form">
+    <label>Account name<input name="name" required maxlength="40" pattern=".*\S.*"></label>
+    <label>Account type<select name="type"><option value="cash">Cash</option><option value="bank">Bank</option><option value="card">Card</option><option value="investment">Investment</option></select></label>
+    <label>Currency<input name="currency" required maxlength="3" pattern="[a-zA-Z]{3}" list="currencies"></label>
+  </template>
+  <template id="bill-form">
+    <label>Bill name<input name="name" required maxlength="60" pattern=".*\S.*"></label>
+    <div class="pair">
+      <label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label>
+      <label>Currency<input name="currency" required maxlength="3" pattern="[a-zA-Z]{3}" list="currencies"></label>
+    </div>
+    <label>Frequency<select name="cadence"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></label>
+    <label>Next payment<input name="next_date" type="date" required></label>
+    <label>Category<select name="category"></select></label>
+    <small id="bill-help">New bills are reminders. Record the payment separately when paid.</small>
+  </template>
+  <template id="transfer-form">
+    <label>From<select name="from_account"></select></label>
+    <label>To<select name="to_account"></select></label>
+    <label>Amount in source currency<input name="amount" type="number" min="0.01" step="0.01" required></label>
+    <label>Date<input name="date" type="date" required></label>
+    <small>Transfers move tracked balances between your accounts and are excluded from income and spending.</small>
+  </template>
+</body>
+</html>

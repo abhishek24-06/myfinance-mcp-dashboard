@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script defer src="/consent.js"></script>
+<title>Privacy &amp; Terms - MyFinance MCP</title>
+<meta name="description" content="Privacy policy and terms for MyFinance MCP: what we store, what we never store, and how to export or delete your data.">
+<link rel="canonical" href="https://myfinance-mcp.com/privacy">
+<meta name="theme-color" content="#FAF8F3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181712" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "url": "https://myfinance-mcp.com/privacy", "datePublished": "2026-07-16", "dateModified": "2026-11-11", "publisher": {"@type": "Organization", "name": "Rteam", "url": "https://rteam.agency"}}</script>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap site-inner">
+    <a class="logo" href="/">
+      <svg class="mark" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
+        <g>
+          <polygon class="mk-top" points="18,6 52,6 46,14 27,14 27,24 40,24 40,32 18,32"/>
+          <polygon class="mk-bot" points="18,38 27,38 27,53 21,58 18,58 18,49 8,49 8,42 18,42"/>
+        </g>
+        <clipPath id="mkclip">
+          <polygon points="18,6 52,6 46,14 27,14 27,24 40,24 40,32 18,32"/>
+          <polygon points="18,38 27,38 27,53 21,58 18,58 18,49 8,49 8,42 18,42"/>
+        </clipPath>
+        <g clip-path="url(#mkclip)"><rect class="mk-sheen" x="-24" y="-12" width="14" height="88"/></g>
+      </svg>
+      MyFinance&nbsp;<b>MCP</b></a>
+    <a class="gh-link" href="https://github.com/alex-odoo/myfinance-mcp" target="_blank" rel="noopener">★ GitHub</a>
+  </div>
+</header>
+
+<main class="wrap doc">
+  <h1>Privacy &amp; Terms</h1>
+  <span class="updated num">Last updated: 2026-11-11</span>
+
+  <h2>The short version</h2>
+  <p>Your financial records belong to you. We store what you log, import or sync (amounts, categories, merchants, dates, accounts) so the server can compute your summaries, and we do not sell or share it for advertising. The product has no third-party analytics; these marketing pages use Google Analytics only if you allow it (details below). Export your transactions as CSV or delete your whole account from the chat at any time.</p>
+
+  <h2>What we store</h2>
+  <ul>
+    <li><strong>Your account:</strong> your email address and, if you sign in with Google, your Google account id. Used for sign-in and, rarely, for an email about an important change to MyFinance MCP; each such email says how to stop them, and a reply is enough. We also keep the name of the AI client you first signed in from (for example Claude or ChatGPT), to know where users come from. If you sign in by email, a one-time 8-digit code is sent to that address via Resend; the code lives only in the server's memory for 10 minutes and is never stored. When a new account is created, its email address and the name of the AI client used to sign up are sent once to the operator as a signup notice (by email via Resend and to a private Telegram chat).</li>
+    <li><strong>Financial records:</strong> transactions you log, import or sync (amount, currency, category, merchant or counterparty, note, date, optional receipt line items, the bank's transaction reference), your accounts, balance snapshots, budgets, the recurring payments you save (name, amount, how often, next date), the categories you chose for specific merchants, and settings (base currency, timezone). Recurring payments found in your records are computed when you ask and are not stored.</li>
+    <li><strong>Bank connections, only if you create one:</strong> through <strong>Enable Banking</strong> (a licensed EU open-banking provider) we store the encrypted session id, the consent expiry, your bank's name and the list of accounts your bank returns (names, account identifiers such as IBAN, currencies). While the consent is valid (as long as your bank allows, at most 180 days) the server pulls booked transactions and balances about once a day, including counterparty names and payment descriptions. About a week before the consent ends we email you once, so you can renew it from your AI chat. Through <strong>ZenMoney</strong> we store your API token, encrypted, and sync your accounts and transactions. A bank link binds only after you confirm, on our page, which MyFinance account receives the access. Disconnecting revokes the bank session and erases the token; imported transactions stay until you delete them.</li>
+    <li><strong>Sign-in tokens:</strong> access tokens (24 hours) and refresh tokens (replaced on every use; they lapse after 60 days without use and a year after you signed in) for the AI clients you connect, stored only as a one-way hash.</li>
+    <li><strong>Exchange rates:</strong> daily reference rates (ECB, the National Bank of Ukraine, and for other currencies the public fawazahmed0 currency snapshot), shared by everyone and not tied to you. Fetching them sends only a date, never anything about you.</li>
+    <li><strong>Usage events:</strong> which tool was called, how long it took, which arguments were present, coded values such as a category, currency or period, an error code, and the name of your AI client. They are keyed to your account id, never contain amounts, merchants or notes, and are kept for 90 days (import and deletion counters longer). All of them are deleted with your account. The operator reviews them on a private overview page, next to each account's email, sign-up date, sign-in method, base currency, timezone, connected bank services and their status, when it last stored a record, and its numbers of records, accounts and budgets; amounts, merchants and notes never appear there.</li>
+    <li><strong>Email summary, only if you turn it on:</strong> when you ask your AI to turn on the weekly or monthly email summary, we keep that choice and the last period sent. Each summary (your totals, top categories and budgets for the period, and the recurring payments coming up) is sent to your sign-in address through Resend. Every email has a one-click link to stop it, or say "turn off the email summary" in your AI chat.</li>
+  </ul>
+
+  <h2>What we never store</h2>
+  <ul>
+    <li><strong>Receipt photos.</strong> Your AI client parses images on its side; only structured numbers reach our server. There is no image storage at all.</li>
+    <li><strong>Bank credentials.</strong> Your bank authenticates you directly; we never see your bank login, PIN or card details.</li>
+    <li><strong>Amounts in logs.</strong> Server logs and usage events never contain money values, merchants or notes.</li>
+    <li><strong>Your conversations.</strong> What you say to Claude or ChatGPT stays between you and your AI provider; we only receive the structured tool calls the AI makes.</li>
+  </ul>
+
+  <h2>Where your data lives</h2>
+  <p>Your data is stored in a PostgreSQL database run by Supabase in Frankfurt, Germany; the server runs at Hetzner in Falkenstein, Germany. The link between them is encrypted (TLS). Every query the server runs is limited to your account, and the database's own API is closed to everyone. Access tokens are issued via OAuth 2.1 with PKCE and stop working when you disconnect the server in your AI client or delete your account.</p>
+
+  <h2>Who processes data for us</h2>
+  <ul>
+    <li><strong>Supabase</strong> (database hosting, EU) and <strong>Hetzner</strong> (server hosting, EU): all stored data.</li>
+    <li><strong>Enable Banking</strong> and <strong>ZenMoney</strong>: only if you connect them, the access you grant there.</li>
+    <li><strong>Google</strong>: sign-in, if you choose "Continue with Google"; Google Analytics on these marketing pages, only if you allow it.</li>
+    <li><strong>Resend</strong>: the sign-in codes we email you, if you sign in by email, the email summaries you turned on, the one reminder before a bank consent ends, and the rare email about an important change to the service; with <strong>Telegram</strong>, the one-time signup notice with your email address, sent to the operator.</li>
+  </ul>
+
+  <h2 id="cookies">Website analytics and cookies</h2>
+  <p>These marketing pages can use Google Analytics to understand how many people visit and which pages they read (page views, referrer, approximate region). It runs only on this website: the MCP endpoint and your financial data never touch it, and it cannot see who you are inside the product.</p>
+  <p>Google Analytics is loaded only after you click "Allow" in the banner. Until then, and if you click "Decline", nothing is sent to Google at all and no analytics cookie is set. If you allow it, Google sets its cookies (_ga and _ga_SFT6JY9Q7W, kept for up to 2 years). Your choice itself is remembered in your browser's local storage, not in a cookie. You can change your mind at any time via "Cookie settings" in the footer of every page; declining removes the analytics cookies, including any set by these pages before October 1, 2026, when analytics ran without asking. If you block Google Analytics with a content blocker, everything here keeps working.</p>
+
+  <h2>Your rights (GDPR)</h2>
+  <ul>
+    <li><strong>Portability:</strong> say "export my transactions" and you get them as CSV (account, transfer counterpart and receipt items included), in pages of 2,000 rows. Say "export my profile" for everything else (accounts with their balance history, budgets, saved recurring payments, your merchant category rules, bank links and settings) as one JSON file.</li>
+    <li><strong>Erasure:</strong> say "delete my account": your profile, every financial record, your bank and ZenMoney connections (the bank session is revoked first), your sign-in tokens and your usage events are removed. This is a built-in tool, not a support ticket.</li>
+    <li><strong>Access and correction:</strong> every record can be listed, searched and edited through the same conversation.</li>
+    <li>You can also complain to your data protection authority.</li>
+  </ul>
+
+  <h2>Terms of use</h2>
+  <ul>
+    <li>MyFinance MCP is provided free of charge while in beta, "as is", without warranty of any kind. It is a personal finance tracking tool, not financial, tax or accounting advice.</li>
+    <li>The software is open source under the MIT license; you may self-host it with your own database, in which case this policy does not apply to your instance.</li>
+    <li>We may update these terms; material changes will be noted on this page with a new date above.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Questions about privacy or your data: <a id="mailLink" href="#contact">show email</a><noscript>alex [at] a-systems.pro</noscript>. Operated by Rteam FZE LLC.</p>
+<p class="fineprint">Last updated: November 11, 2026.</p>
+</main>
+
+<footer class="site">
+  <div class="wrap foot-inner">
+    <a href="/">Home</a>
+    <a href="/blog">Blog</a>
+    <a href="/install">Install guides</a>
+    <a href="https://github.com/alex-odoo/myfinance-mcp" target="_blank" rel="noopener">GitHub</a>
+    <a href="/privacy#cookies" data-cookie-settings>Cookie settings</a>
+    <span class="cr">Open source under MIT. Built by <a href="https://rteam.agency" target="_blank" rel="noopener">Rteam</a>.</span>
+  </div>
+</footer>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+INSPECTOR PASS tools/list and resources/read
+INSPECTOR PASS get_settings
+INSPECTOR PASS update_settings
+INSPECTOR PASS get_summary
+INSPECTOR PASS log_expense
+INSPECTOR PASS get_summary
+INSPECTOR VERIFIED expense delta EUR 12.50
+INSPECTOR PASS get_transactions
+INSPECTOR PASS update_transaction
+INSPECTOR PASS categorize
+INSPECTOR PASS log_income
+INSPECTOR PASS manage_account
+INSPECTOR PASS manage_account
+INSPECTOR PASS log_transfer
+INSPECTOR PASS import_transactions
+INSPECTOR PASS get_accounts
+INSPECTOR PASS set_budget
+INSPECTOR PASS get_budget_progress
+INSPECTOR PASS set_recurring
+INSPECTOR PASS get_recurring
+INSPECTOR PASS export_data
+INSPECTOR PASS zenmoney
+INSPECTOR PASS bank
+INSPECTOR PASS delete_transactions
+INSPECTOR PASS delete_all_data
+INSPECTOR VERIFIED 21 listed tool names

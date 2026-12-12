@@ -1,0 +1,325 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "bun"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TxType {
+  expense
+  income
+  transfer
+}
+
+enum TxSource {
+  manual
+  receipt
+  bank
+}
+
+enum CategoryKind {
+  expense
+  income
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String?
+  googleSub    String?  @unique
+  baseCurrency String   @default("EUR") @db.Char(3)
+  timezone     String   @default("UTC")
+  createdAt    DateTime @default(now())
+  // When the base currency was chosen: by update_settings, or by the first
+  // entry of a new account. Null = still the EUR default.
+  currencySetAt DateTime?
+  // Email summary: null = never chosen, "off", "weekly" or "monthly".
+  digest        String?
+  // The last period a summary went out for ("2026-09" or "2026-W41"), claimed before sending.
+  digestSentFor String?
+  // When a write carried the account's one offer of the email summary (null = not yet).
+  digestOfferedAt DateTime?
+  // The AI client this account signed up from, e.g. "Claude @ claude.ai".
+  signupClient  String?
+
+  accounts           Account[]
+  transactions       Transaction[]
+  budgets            Budget[]
+  bankConnections    BankConnection[]
+  merchantCategories MerchantCategory[]
+  recurringPayments  RecurringPayment[]
+
+  @@map("users")
+}
+
+// User's explicit category choice per merchant, learned from update_transaction
+// edits. Bank syncs consult it before MCC guessing, so one correction sticks
+// on every future import of the same merchant.
+model MerchantCategory {
+  userId      String   @db.Uuid
+  merchant    String // normalized: trimmed + lowercased
+  categoryKey String
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, merchant])
+  @@map("merchant_categories")
+}
+
+model Account {
+  id         String  @id @default(uuid()) @db.Uuid
+  userId     String  @db.Uuid
+  name       String
+  type       String  @default("manual") // manual | bank
+  provider   String? // monobank | ... (M2)
+  externalId String?
+  currency   String? @db.Char(3)
+  entity     String  @default("personal") // personal | business - default scope for new transactions
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  snapshots         BalanceSnapshot[]
+  recurringPayments RecurringPayment[]
+
+  @@unique([userId, name])
+  @@map("accounts")
+}
+
+model Category {
+  key  String       @id
+  kind CategoryKind
+
+  transactions Transaction[]
+
+  @@map("categories")
+}
+
+model Transaction {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid
+  accountId       String   @db.Uuid
+  type            TxType
+  amount          Decimal  @db.Decimal(14, 2) // original; negative expense = refund
+  currency        String   @db.Char(3)
+  amountBase      Decimal  @db.Decimal(14, 2) // in user's base currency, frozen at occurredAt
+  fxRate          Decimal  @db.Decimal(18, 8) // amountBase / amount
+  categoryKey     String?
+  merchant        String?
+  note            String?
+  items           Json? // receipt line items [{name, qty?, price?}]
+  occurredAt      DateTime
+  source          TxSource @default(manual)
+  externalId      String? // bank/import idempotency
+  entity          String   @default("personal") // personal | business, resolved from account at write time
+  counterAccountId String? @db.Uuid // transfer destination (own account)
+  counterAmount   Decimal? @db.Decimal(14, 2) // received amount for cross-currency transfers
+  counterCurrency String?  @db.Char(3)
+  // When two bank rows (debit + credit) were merged into one transfer, the
+  // credit side's external id lands here so re-syncs skip it as already imported.
+  counterExternalId String?
+  // The saved recurring payment that logged this row automatically (null for
+  // every other row). Imports merge such a row with the bank's by amount and
+  // date; detection does not count it as evidence.
+  recurringId     String?  @db.Uuid
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category  Category?         @relation(fields: [categoryKey], references: [key])
+  recurring RecurringPayment? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+
+  @@unique([accountId, externalId])
+  @@index([userId, occurredAt])
+  @@index([userId, categoryKey])
+  // Covers the categories foreign key (Supabase advisor unindexed_foreign_keys):
+  // the composite above leads with userId, so it cannot serve that lookup.
+  @@index([categoryKey])
+  // Per-row lookups of imports and syncs (dedup by reference, incoming
+  // transfer legs) and balances' incoming-transfer query: without these each
+  // one scanned the user's whole history, or every user's.
+  @@index([counterAccountId, occurredAt])
+  @@index([userId, externalId])
+  @@index([userId, counterExternalId])
+  @@index([recurringId])
+  @@map("transactions")
+}
+
+// A payment the user expects again (a subscription, rent, a bill), saved
+// through set_recurring, often from what get_recurring found in their rows.
+// nextDate is the next expected charge (local day as UTC midnight); anchorDay
+// keeps a monthly payment on its day (31 = the last day of a short month).
+// autoLog writes the expense on that date, for people who log by hand.
+model RecurringPayment {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  name        String
+  // The merchant text the charge carries in statements ("NETFLIX.COM",
+  // "LANDLORD SL"), when the user's name differs: links it to its rows.
+  merchant    String?
+  amount      Decimal  @db.Decimal(14, 2) // positive, in `currency`
+  currency    String   @db.Char(3)
+  cadence     String // weekly | monthly | quarterly | yearly
+  nextDate    DateTime
+  anchorDay   Int
+  categoryKey String   @default("subscriptions")
+  accountId   String?  @db.Uuid // where auto-logged rows go; null = Manual
+  autoLog     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@unique([userId, name])
+  @@index([accountId])
+  @@index([autoLog, nextDate])
+  @@map("recurring_payments")
+}
+
+model Budget {
+  id          String  @id @default(uuid()) @db.Uuid
+  userId      String  @db.Uuid
+  categoryKey String  @default("overall") // "overall" = whole-month budget (NULL breaks the compound unique)
+  amount      Decimal @db.Decimal(14, 2) // in user's base currency
+  period      String  @default("monthly")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryKey])
+  @@map("budgets")
+}
+
+model BalanceSnapshot {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  accountId String   @db.Uuid
+  amount    Decimal  @db.Decimal(14, 2) // balance at END of asOf date, in `currency`
+  currency  String   @db.Char(3)
+  asOf      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, asOf])
+  @@map("balance_snapshots")
+}
+
+// External aggregator link (ZenMoney first; provider column keeps it generic).
+// Read-only pull: we never push changes back to the provider.
+model BankConnection {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  provider        String // zenmoney
+  // AES-256-GCM: base64(iv).base64(ciphertext).base64(tag). ZenMoney: user's API
+  // token. Enable Banking: session id after consent callback; "" while pending.
+  tokenEnc        String    @default("")
+  // ZenMoney runs two separate backends (RU and international); a token is only
+  // valid on the one that issued it. Detected at connect time.
+  apiBase         String    @default("https://api.zenmoney.ru")
+  serverTimestamp Int       @default(0) // Diff protocol cursor, unix seconds
+  status          String    @default("active") // active | error
+  lastSyncAt      DateTime?
+  lastError       String?
+  // When a sync last failed. The autosync backoff and the "sync failing"
+  // notice read this, never updatedAt: any write (a toggle, a reminder)
+  // bumps updatedAt, and a successful sync can leave an informational lastError.
+  lastFailedAt    DateTime?
+  // zenAccountId -> { accountId, enabled } (small, per-user; a table would be
+  // overkill for one connection with a dozen accounts)
+  accountMap      Json      @default("{}")
+  // Provider-specific state: Enable Banking keeps {state, aspsp, validUntil,
+  // accountsInfo} here (pending auth nonce, consent expiry, session accounts).
+  meta            Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider])
+  @@map("bank_connections")
+}
+
+model FxRate {
+  date  DateTime @db.Date
+  base  String   @default("EUR") @db.Char(3)
+  quote String   @db.Char(3)
+  rate  Decimal  @db.Decimal(18, 8) // quote units per 1 base
+
+  @@id([date, quote])
+  @@map("fx_rates")
+}
+
+model Event {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  type      String
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@map("events")
+}
+
+// OAuth server state (moved from JSON file in Gate A; container is stateless now).
+// Codes and tokens are stored as the sha256 (hex) of the bearer value, never
+// the value itself: a database dump holds nothing anyone can present.
+
+model OauthClient {
+  clientId  String   @id
+  data      Json // full OAuthClientInformationFull
+  createdAt DateTime @default(now())
+
+  @@map("oauth_clients")
+}
+
+model OauthCode {
+  code          String   @id
+  clientId      String
+  codeChallenge String
+  redirectUri   String
+  scopes        String[]
+  resource      String?
+  userId        String   @db.Uuid
+  expiresAt     DateTime
+
+  @@map("oauth_codes")
+}
+
+model OauthAccessToken {
+  token     String   @id
+  clientId  String
+  scopes    String[]
+  userId    String   @db.Uuid
+  resource  String?
+  expiresAt DateTime
+  grantId   String?  @db.Uuid
+
+  @@index([expiresAt])
+  @@index([grantId])
+  @@map("oauth_access_tokens")
+}
+
+model OauthRefreshToken {
+  token     String   @id
+  clientId  String
+  scopes    String[]
+  userId    String   @db.Uuid
+  resource  String?
+  expiresAt DateTime
+  // One sign-in = one grant; every rotation inherits it. A rotated token
+  // presented again after the grace window revokes the whole grant (replay),
+  // and grantIssuedAt caps how long a grant can be refreshed at all.
+  grantId       String?   @db.Uuid
+  grantIssuedAt DateTime?
+  rotatedAt     DateTime?
+
+  @@index([expiresAt])
+  @@index([grantId])
+  @@map("oauth_refresh_tokens")
+}

@@ -1,0 +1,18 @@
+node_modules/
+state/
+.env
+app.env
+.env.*
+!.env.example
+*.pem
+*.key
+~$*
+MyFinance_Project_Report.docx
+*.log
+.DS_Store
+src/generated/
+.claude/
+# Switzer (Fontshare): its licence forbids redistribution, so it stays out of
+# this public repo; deploy.sh ships the local copy to the box.
+site/fonts/Switzer-*.woff2
+site/fonts/FFL.txt

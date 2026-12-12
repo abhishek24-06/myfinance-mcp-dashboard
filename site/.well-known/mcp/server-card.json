@@ -1,0 +1,1319 @@
+{
+  "serverInfo": {
+    "name": "myfinancemcp",
+    "version": "0.21.0"
+  },
+  "authentication": {
+    "required": true,
+    "schemes": [
+      "oauth2"
+    ]
+  },
+  "tools": [
+    {
+      "name": "log_expense",
+      "title": "Log expense",
+      "description": "Record ONE purchase, bill, or receipt. Negative amount = refund to the same category. NEVER use this for bank-statement rows or any batch of 3+ records: use import_transactions with the whole array instead (one-by-one logging hits the per-turn tool limit).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "description": "Amount spent in the original currency. Negative = refund."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "3-letter ISO currency code (EUR, USD, UAH, AED, ...). Omit to use the user's base currency."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "groceries",
+              "restaurants",
+              "transport",
+              "fuel",
+              "housing",
+              "utilities",
+              "health",
+              "pharmacy",
+              "clothing",
+              "electronics",
+              "entertainment",
+              "subscriptions",
+              "education",
+              "travel",
+              "gifts",
+              "family",
+              "personal_care",
+              "business",
+              "fees",
+              "other"
+            ],
+            "description": "Omit only if nothing fits; defaults to 'other'."
+          },
+          "merchant": {
+            "type": "string",
+            "description": "Store/service name, e.g. 'Silpo', 'Netflix'."
+          },
+          "note": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "qty": {
+                  "type": "number"
+                },
+                "price": {
+                  "type": "number",
+                  "description": "Line price in the receipt's currency"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Receipt line items, when logging from a receipt photo."
+          },
+          "account": {
+            "type": "string",
+            "description": "Account name (see get_accounts). Default: Manual."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "Override the account's default scope, e.g. a personal dinner paid with the business card."
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "log_income",
+      "title": "Log income",
+      "description": "Record incoming money: salary, client payment, gift.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Amount received in the original currency."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "3-letter ISO currency code (EUR, USD, UAH, AED, ...). Omit to use the user's base currency."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "salary",
+              "business",
+              "freelance",
+              "investments",
+              "gifts",
+              "refunds",
+              "other"
+            ],
+            "description": "Defaults to 'other'."
+          },
+          "merchant": {
+            "type": "string",
+            "description": "Payer / source, e.g. client or employer name."
+          },
+          "note": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "account": {
+            "type": "string",
+            "description": "Account name (see get_accounts). Default: Manual."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "Override the account's default scope, e.g. a client payment landing on a personal card."
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_accounts",
+      "title": "Accounts & net worth",
+      "description": "All accounts with computed balances (latest snapshot + tracked flows) and total net worth in the base currency. Optionally filtered to personal or business scope.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "Only accounts of this scope. Omit for all."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "log_transfer",
+      "title": "Log transfer",
+      "description": "Move money between OWN accounts: card to brokerage, cash withdrawal, currency exchange. Never counted as spending or income.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Amount leaving the source account."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "Default: source account currency."
+          },
+          "from_account": {
+            "type": "string"
+          },
+          "to_account": {
+            "type": "string"
+          },
+          "received_amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Amount arriving, for cross-currency transfers."
+          },
+          "received_currency": {
+            "$ref": "#/properties/currency",
+            "description": "Currency arriving, for cross-currency transfers. Default: the destination account's currency."
+          },
+          "note": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          }
+        },
+        "required": [
+          "amount",
+          "from_account",
+          "to_account"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "import_transactions",
+      "title": "Bulk import",
+      "description": "Import bank-statement / statement-screenshot rows in bulk. ALWAYS send the ENTIRE statement as ONE call with the full transactions array (up to 500 rows) - never split into chunks, never log rows one-by-one via log_expense. If one statement truly cannot fit in a single call, EVERY row of EVERY chunk must carry external_id (bank reference; or a statement-scoped row id such as '2026-09:r017' - bare row numbers repeat in every statement) - rows without external_id are keyed by amount+date+occurrence WITHIN one call, so identical rows arriving in different calls are indistinguishable from re-imports. Safe to re-run: keyed rows are skipped, a hand-logged twin is merged into the bank row instead of duplicating, and repeated purchases (same merchant and amount on different days, or twice the same day) import normally. Unknown categories become 'other'. Pass statement_total to get a reconciliation check. Sign convention: negative amount = money out, positive = money in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "Target account name. Default: Manual."
+          },
+          "statement_total": {
+            "type": "number",
+            "description": "Signed sum of ALL rows in the source statement, for reconciliation."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only: report what would be imported/skipped/merged without writing anything."
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "Date as YYYY-MM-DD. Omit for today."
+                },
+                "amount": {
+                  "type": "number",
+                  "description": "Signed: negative = expense/out, positive = income/in."
+                },
+                "currency": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3,
+                  "description": "3-letter ISO currency code (EUR, USD, UAH, AED, ...). Omit to use the user's base currency."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "expense",
+                    "income",
+                    "transfer"
+                  ],
+                  "description": "Override sign-based detection."
+                },
+                "category": {
+                  "type": "string"
+                },
+                "merchant": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "external_id": {
+                  "type": "string",
+                  "description": "Bank transaction reference - the strongest dedup key. Without one, a statement-scoped row id ('2026-09:r017'). If absent, the server derives a stable key from amount + date + position."
+                },
+                "force": {
+                  "type": "boolean",
+                  "description": "Import even if a similar row exists. Use ONLY when a previous response's hint asked to re-send this row. Exact external_id duplicates are still skipped."
+                },
+                "entity": {
+                  "type": "string",
+                  "enum": [
+                    "personal",
+                    "business"
+                  ],
+                  "description": "Scope override for THIS row, e.g. a personal dinner inside a business-account statement. Default: the account's entity."
+                }
+              },
+              "required": [
+                "date",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "transactions"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_summary",
+      "title": "Spending summary",
+      "description": "Totals for a period, computed server-side in the user's base currency. Breaks down expenses (default) or income: 'how much did I spend on X in July', 'what does my June income consist of'. Supports category drill-down (category=subscriptions + group_by=merchant), exclusions (exclude_categories), week-by-week views (group_by=week), comparison with the period before (compare=previous: 'how does this week compare to last week') and totals in another currency (currency=USD).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "YYYY-MM or YYYY. Defaults to the current month."
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "to": {
+            "$ref": "#/properties/from",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income"
+            ],
+            "description": "Which side the groups break down. Default: expense. Use income for 'where does my income come from'."
+          },
+          "group_by": {
+            "type": "string",
+            "enum": [
+              "category",
+              "merchant",
+              "month",
+              "week"
+            ],
+            "description": "Default: category. week = Monday-to-Sunday weeks."
+          },
+          "compare": {
+            "type": "string",
+            "enum": [
+              "previous"
+            ],
+            "description": "previous: also return the period before (the previous month, year or same-length window; for a period still running, the same number of days of the one before) and each category's or merchant's change."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "Report in this currency instead of the base: every record is converted at its own date's rate (e.g. USD totals for peso spending)."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "groceries",
+              "restaurants",
+              "transport",
+              "fuel",
+              "housing",
+              "utilities",
+              "health",
+              "pharmacy",
+              "clothing",
+              "electronics",
+              "entertainment",
+              "subscriptions",
+              "education",
+              "travel",
+              "gifts",
+              "family",
+              "personal_care",
+              "business",
+              "fees",
+              "other",
+              "salary",
+              "freelance",
+              "investments",
+              "refunds"
+            ],
+            "description": "Only this category, e.g. subscriptions with group_by=merchant to see what the subscriptions consist of."
+          },
+          "exclude_categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/properties/category"
+            },
+            "description": "Drop these categories from totals and groups, e.g. ['business'] for personal stats without business-categorized records."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "personal or business only. Omit for everything."
+          },
+          "trend_months": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "Month-by-month expense and income for the last N months (at most 24) instead of one period (optionally one expense category or one entity): 'how did my spending change since spring'."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_transactions",
+      "title": "List transactions",
+      "description": "Find records: 'what was that 40 eur charge', recent spending, by category or merchant. Newest first. total = all matches; when has_more is true, call again with offset=next_offset to page (never treat count as the total).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "to": {
+            "$ref": "#/properties/from",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "groceries",
+              "restaurants",
+              "transport",
+              "fuel",
+              "housing",
+              "utilities",
+              "health",
+              "pharmacy",
+              "clothing",
+              "electronics",
+              "entertainment",
+              "subscriptions",
+              "education",
+              "travel",
+              "gifts",
+              "family",
+              "personal_care",
+              "business",
+              "fees",
+              "other",
+              "salary",
+              "freelance",
+              "investments",
+              "refunds"
+            ]
+          },
+          "merchant": {
+            "type": "string",
+            "description": "Substring match, case-insensitive."
+          },
+          "query": {
+            "type": "string",
+            "description": "Searches note and merchant."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "personal or business only."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Default 20, at most 100 per call: page on with offset=next_offset."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Skip this many matches (paging). Default 0."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_transaction",
+      "title": "Update transaction",
+      "description": "Fix a logged record: wrong category, amount, merchant, date, account, personal/business scope, or type. type=transfer + counter_account converts a mislogged row into a transfer between own accounts (e.g. a cash withdrawal into a transfer to Cash). counter_transaction_id instead GLUES TWO EXISTING rows (one expense + one income on different own accounts) into ONE transfer - use it when a currency exchange, own-account top-up, or cash withdrawal produced two separate rows. Category fixes on rows with a merchant are remembered: future bank syncs of that merchant reuse your category.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "3-letter ISO currency code (EUR, USD, UAH, AED, ...). Omit to use the user's base currency."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "groceries",
+              "restaurants",
+              "transport",
+              "fuel",
+              "housing",
+              "utilities",
+              "health",
+              "pharmacy",
+              "clothing",
+              "electronics",
+              "entertainment",
+              "subscriptions",
+              "education",
+              "travel",
+              "gifts",
+              "family",
+              "personal_care",
+              "business",
+              "fees",
+              "other",
+              "salary",
+              "business",
+              "freelance",
+              "investments",
+              "gifts",
+              "refunds",
+              "other"
+            ]
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Date as YYYY-MM-DD. Omit for today."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income",
+              "transfer"
+            ],
+            "description": "Convert the record's type. transfer additionally needs counter_account."
+          },
+          "counter_account": {
+            "type": "string",
+            "description": "The OTHER own account of a transfer (for an expense row: where the money went, e.g. Cash). With type=transfer it converts the row; on an existing transfer it re-points the destination."
+          },
+          "counter_transaction_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Merge ANOTHER existing row into this one as the second leg of a transfer between own accounts. One row must be an expense, the other an income, on different accounts (any currencies). The other row is absorbed: its account/amount/currency become the counter leg and its bank reference is preserved, so re-syncs and re-imports do not duplicate it."
+          },
+          "account": {
+            "type": "string",
+            "description": "Move the row to this own account (see get_accounts)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_transactions",
+      "title": "Delete transactions",
+      "description": "Delete wrongly logged transactions by id (from get_transactions): one, or many in ONE call with every id in ids. Never one call per row: one-by-one deletion hits the per-turn tool limit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "categorize",
+      "title": "Categorize by merchant",
+      "description": "Sort spending into categories by merchant, many merchants in ONE call: each expense of a merchant still in other (scope=all: every expense of it) takes the category, and future bank syncs and imports put that merchant there whenever they bring no category of their own. Use it when spending sits in other (get_summary says sort_other): get_summary category=other group_by=merchant lists the merchants, and each answer here lists the next ones (still_in_other). Pass each name exactly as listed, with an expense category you can tell from it; leave out the ones you cannot. Income and transfers are never touched. Never one call per merchant.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "merchant": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "The merchant exactly as listed by get_summary group_by=merchant or still_in_other."
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "groceries",
+                    "restaurants",
+                    "transport",
+                    "fuel",
+                    "housing",
+                    "utilities",
+                    "health",
+                    "pharmacy",
+                    "clothing",
+                    "electronics",
+                    "entertainment",
+                    "subscriptions",
+                    "education",
+                    "travel",
+                    "gifts",
+                    "family",
+                    "personal_care",
+                    "business",
+                    "fees",
+                    "other",
+                    "salary",
+                    "freelance",
+                    "investments",
+                    "refunds"
+                  ],
+                  "description": "An expense category (not other). Leave out a merchant you cannot place."
+                }
+              },
+              "required": [
+                "merchant",
+                "category"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "other",
+              "all"
+            ],
+            "description": "other (default): only expenses still in other, so earlier choices stay. all: every expense of the merchant."
+          },
+          "period": {
+            "type": "string",
+            "description": "Only for the still_in_other listing: the period the user is looking at, YYYY-MM or YYYY. The rules apply to every expense of the merchant."
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_budget",
+      "title": "Set budget",
+      "description": "Monthly spending cap, overall or per category, in the user's base currency.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "groceries",
+              "restaurants",
+              "transport",
+              "fuel",
+              "housing",
+              "utilities",
+              "health",
+              "pharmacy",
+              "clothing",
+              "electronics",
+              "entertainment",
+              "subscriptions",
+              "education",
+              "travel",
+              "gifts",
+              "family",
+              "personal_care",
+              "business",
+              "fees",
+              "other"
+            ],
+            "description": "Omit for the overall monthly budget."
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_budget_progress",
+      "title": "Budget progress",
+      "description": "Current month (user's timezone): spent vs cap for every budget, plus days left in the month. Budgets track PERSONAL spending only; business-scope transactions never count against them. log_expense and import_transactions return budget_alerts when they push a budget over its cap.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_recurring",
+      "title": "Recurring payments",
+      "description": "Subscriptions, rent, bills and other payments that repeat: the ones the user saved (set_recurring) and the ones found in their records (charges at one merchant that repeat weekly, monthly, quarterly or yearly at a steady amount; evidence=seen_once marks a single recent charge of a subscription service, cadence unknown). Each with amount, cadence, next expected date and monthly cost in the base currency; plus the monthly and yearly total (saved and repeating ones) and what is coming up in the next 30 days. Call it for 'what subscriptions do I pay', 'my fixed costs', 'what bills are coming'. Found ones are suggestions: offer to save the ones the user confirms (set_recurring).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "include_stopped": {
+            "type": "boolean",
+            "description": "Also list found series that seem to have stopped (no charge since the expected date)."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_recurring",
+      "title": "Save a recurring payment",
+      "description": "Save, change or remove a payment the user expects again (a subscription, rent, a bill). Saved ones show in get_recurring and in the email summary's 'Coming up'. With auto_log=true the expense is written on each date automatically: only for a fixed amount charged in this currency, and only for users who log by hand (refused while a bank or ZenMoney sync is connected: the sync brings the charge). A statement import merges an auto-logged row with the bank's row of the same amount within two days. Saving again under the same name changes it; remove=true deletes it (expenses already logged stay).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The payment as the user calls it, e.g. Netflix, Rent."
+          },
+          "merchant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The merchant as the records spell it (a found payment's name, e.g. 'LANDLORD SL'), when the user's name differs: links the saved payment to its charges."
+          },
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Amount per charge. Required for a new one."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "3-letter ISO currency code (EUR, USD, UAH, AED, ...). Omit to use the user's base currency."
+          },
+          "cadence": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "description": "How often it is charged. Required for a new one."
+          },
+          "next_date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Next expected charge, YYYY-MM-DD. Required for a new one. A past date moves to the next one on or after today; nothing is logged for past dates."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "groceries",
+              "restaurants",
+              "transport",
+              "fuel",
+              "housing",
+              "utilities",
+              "health",
+              "pharmacy",
+              "clothing",
+              "electronics",
+              "entertainment",
+              "subscriptions",
+              "education",
+              "travel",
+              "gifts",
+              "family",
+              "personal_care",
+              "business",
+              "fees",
+              "other"
+            ],
+            "description": "Default: subscriptions."
+          },
+          "account": {
+            "type": "string",
+            "description": "Account the auto-logged expense goes to. Default: Manual."
+          },
+          "auto_log": {
+            "type": "boolean",
+            "description": "Write the expense automatically on each date."
+          },
+          "remove": {
+            "type": "boolean",
+            "description": "Delete the saved payment with this name."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_settings",
+      "title": "Get settings",
+      "description": "Signed-in account email (which account is connected), base currency, timezone, the email summary choice and the server version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_settings",
+      "title": "Update settings",
+      "description": "Change base currency (recomputes all historical stats at each transaction's original date rate), timezone, or the email summary (email_digest).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "base_currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "3-letter ISO currency code (EUR, USD, UAH, AED, ...). Omit to use the user's base currency."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone, e.g. Europe/Kyiv, Asia/Dubai."
+          },
+          "email_digest": {
+            "type": "string",
+            "enum": [
+              "off",
+              "weekly",
+              "monthly"
+            ],
+            "description": "Email summary to the sign-in address: weekly (Mondays), monthly (on the 1st) or off. Set weekly/monthly ONLY after the user explicitly said yes; a confirmation with this month so far goes out at once."
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_all_data",
+      "title": "Delete all data",
+      "description": "Erase the user profile and ALL financial data permanently (GDPR). For removing a single money account use manage_account action=delete instead. Requires confirm='DELETE'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "const": "DELETE"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "manage_account",
+      "title": "Manage accounts",
+      "description": "Money accounts (bank, card, cash, investment), one action per call. create: name, type, currency (entity optional). update: account plus new_name, type, currency or entity (history stays; an entity change affects future rows). set_balance: account, amount, optional currency and date: the REAL balance from the bank app at the end of that date; balances are this snapshot plus later flows. merge: source into target, moving every row, dropping duplicates (same type, currency, amount, date within dedup_window_days; the row with a bank reference wins) and deleting source; typical for a statement-import account and a bank-sync account of the same bank; run dry_run=true first and show the counts. delete: account with its snapshots; delete_transactions=true when it still has rows; delete_all_data erases everything. Transfers between own accounts never count as spending.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "set_balance",
+              "merge",
+              "delete"
+            ]
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1,
+            "description": "update, set_balance, delete: the account's name (see get_accounts)."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "create: short name, e.g. 'Revolut', 'Mono black', 'IBKR'."
+          },
+          "new_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "update: the new name."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "bank",
+              "card",
+              "investment",
+              "manual"
+            ],
+            "description": "create (required), update: cash | bank | card | investment."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3,
+            "description": "create (required): main currency. update: main currency the balance is shown in. set_balance: default the account's."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "create, update: personal (default) or business, the default scope of the account's rows."
+          },
+          "amount": {
+            "type": "number",
+            "description": "set_balance: the balance shown by the bank or broker."
+          },
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "set_balance: balance as of the end of this date. Default: today."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "merge: account to merge FROM (deleted afterwards)."
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "merge: account to merge INTO (kept)."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "merge: preview counts without changing anything."
+          },
+          "dedup_window_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14,
+            "description": "merge: duplicate match window in days, default 3; 0 = bank-reference duplicates only."
+          },
+          "delete_transactions": {
+            "type": "boolean",
+            "description": "delete: must be true when the account still has transactions."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "export_data",
+      "title": "Export data",
+      "description": "The user's data, for portability (GDPR) or a backup. what=profile: everything except the transactions as one JSON (settings, accounts with balance snapshots, budgets, saved recurring payments, the merchant category rules learned from the user's fixes, bank and ZenMoney links without tokens). what=transactions: all transactions as CSV, oldest first, with the account and the other side of transfers, up to 2000 rows per call: when a second text block reports has_more, call again with offset=next_offset and the same filters.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "enum": [
+              "profile",
+              "transactions"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "transactions: from this date."
+          },
+          "to": {
+            "$ref": "#/properties/from",
+            "description": "transactions: up to this date."
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "business"
+            ],
+            "description": "transactions: one scope only, e.g. business rows for the accountant."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "transactions: skip this many rows (paging). Default 0."
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "zenmoney",
+      "title": "ZenMoney sync",
+      "description": "Read-only sync with a ZenMoney account (zenmoney.app international and zenmoney.ru both work; the backend is detected). action=paste_token stores the user's personal ZenMoney API token: free at zerro.app (log in choosing YOUR ZenMoney version, then open zerro.app/token and copy it). action=sync pulls transactions, accounts and balances (incremental, safe to re-run; the first sync takes the full history unless months_back is set; dry_run previews; unmapped ZenMoney tags land in 'other' for the user to review). action=status: connection health and synced accounts. action=set_account_sync with account + enabled turns ONE account on or off, e.g. when the same bank also syncs from another source (relay any overlap_warnings). action=disconnect removes the link and token; imported rows stay.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "paste_token",
+              "sync",
+              "status",
+              "set_account_sync",
+              "disconnect"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 10,
+            "description": "paste_token: the ZenMoney API token."
+          },
+          "account": {
+            "type": "string",
+            "description": "set_account_sync: account name or id (see action=status)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "set_account_sync: true = resume syncing this account, false = stop."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "sync: preview transaction changes without writing them."
+          },
+          "months_back": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 240,
+            "description": "sync, first run only: import history no older than this many months."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "bank",
+      "title": "Bank sync",
+      "description": "Read-only sync with a real bank via open banking (Enable Banking, EU/UK/EEA). If the user's country or bank is not listed, stop and import a statement instead (import_transactions). Flow: action=list_banks with the country (and optional search) for the exact bank name; action=start with bank_name + country returns an authorize_url the user opens and approves at the bank; when they are done, action=sync (first sync takes months_back of history, default 3; later ones are incremental; the server also syncs healthy connections daily). action=status: health, consent expiry, synced accounts. action=set_account_sync with account + enabled turns ONE account on or off (relay any overlap_warnings: the same bank via ZenMoney duplicates). action=disconnect revokes the session; imported rows stay. One bank connection at a time. To renew its consent (ending soon or ended), run action=start with the same bank_name and country: never disconnect first (that drops the link and its per-account settings).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list_banks",
+              "start",
+              "sync",
+              "status",
+              "set_account_sync",
+              "disconnect"
+            ]
+          },
+          "country": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2,
+            "description": "2-letter country code (FI, DE, FR, ...). Required for list_banks and start."
+          },
+          "search": {
+            "type": "string",
+            "description": "list_banks: case-insensitive filter on bank names."
+          },
+          "bank_name": {
+            "type": "string",
+            "description": "start: exact bank name as list_banks returned it."
+          },
+          "account": {
+            "type": "string",
+            "description": "set_account_sync: account name or id (see action=status)."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "set_account_sync: true = resume syncing this account, false = stop."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "sync: preview changes without writing them."
+          },
+          "months_back": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 24,
+            "description": "sync, first run only: months of history to request. Default 3."
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "dashboard",
+      "uri": "ui://myfinancemcp/dashboard",
+      "description": "MyFinance MCP dashboard: budgets, trends, summary, accounts",
+      "mimeType": "text/html;profile=mcp-app",
+      "_meta": {
+        "ui": {
+          "prefersBorder": true
+        }
+      }
+    }
+  ],
+  "prompts": []
+}
